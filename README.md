@@ -12,12 +12,7 @@ Windows 上的 Spotify 同步歌詞程式：沉浸式全螢幕、小視窗、透
 
 ## 發布新版（維護者）
 
-```
-git tag v5.3.2
-git push origin v5.3.2
-```
-
-GitHub Actions 會自動建置安裝檔並發布 Release；已安裝的程式開啟時會提示更新。
+把 `VERSION` 改成新版本號（例如 `5.3.2`）並推上 main，GitHub Actions 會自動建置安裝檔並發布 Release `v5.3.2`；已安裝的程式開啟時會提示更新。也可以在 Actions → Publish 手動執行，或推 `v5.3.2` 標籤。
 本機建置：`scripts/build.sh 5.3.2`（需要 Go 與 llvm）。
 
 ---
