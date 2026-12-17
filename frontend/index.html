@@ -2022,7 +2022,7 @@ function bind(){
   $('bUpd').onclick = ()=>checkUpdate(true);
   $('bUpdAuto').onclick = ()=>{ LS.set('updAuto', !LS.get('updAuto', true)); renderUpdAuto(); };
   $('updClose').onclick = ()=>{ $('upd').hidden = true; };
-  $('updGet').addEventListener('click', ()=>{ $('upd').hidden = true; });
+  $('updGet').addEventListener('click', e=>{ if($('updGet').dataset.auto){ e.preventDefault(); e.stopPropagation(); runUpdate(); } else $('upd').hidden = true; }, true);
   $('artist').onclick = ()=>{ if(track) openArtist(track.artistIds?.[0]); };
   $('artist').onkeydown = e=>{ if(e.key==='Enter') $('artist').click(); };
   $('bMore').onclick = ()=>{ const m=$('more'); m.hidden=!m.hidden; $('bMore').setAttribute('aria-expanded', String(!m.hidden)); };
@@ -2039,7 +2039,7 @@ function bind(){
   $('titlebar').addEventListener('dblclick', e=>{ if(!e.target.closest('button')) RT.WindowToggleMaximise(); });
   document.addEventListener('click', e=>{
     const a = e.target.closest('a[target="_blank"]');
-    if(a && NATIVE && /^https?:/.test(a.href)){ e.preventDefault(); RT.BrowserOpenURL(a.href); }
+    if(a && !a.dataset.auto && NATIVE && /^https?:/.test(a.href)){ e.preventDefault(); RT.BrowserOpenURL(a.href); }
   }, true);
   $('bClear').onclick = ()=>{ clearMode = (clearMode + 1) % 3; LS.set('clear', clearMode); applyWin();
     if(clearMode === 1) toast('半透明：背景不透明度可在「⋯ 更多」調整');
@@ -2133,8 +2133,23 @@ async function checkUpdate(manual){
   if(!u.newer){ if(manual) toast('已經是最新版本 v' + u.current); return; }
   if(!manual && LS.get('updSkip') === u.latest) return;
   $('updText').textContent = '有新版本 v' + u.latest;
-  $('updGet').href = u.url; $('upd').hidden = false;
+  $('updGet').href = u.url; $('updGet').textContent = u.auto ? '立即更新' : '下載新版';
+  $('updGet').dataset.auto = u.auto ? '1' : ''; $('updSkip').hidden = false; $('upd').hidden = false;
   $('updSkip').onclick = ()=>{ LS.set('updSkip', u.latest); $('upd').hidden = true; };
+}
+// 一鍵更新：Go 下載 GitHub 上的安裝檔 → 解壓 → 開安裝程式 → 本程式自動關閉
+async function runUpdate(){
+  const btn = $('updGet'), txt = $('updText');
+  btn.setAttribute('aria-disabled', 'true'); btn.style.pointerEvents = 'none'; $('updSkip').hidden = true;
+  let p; try{ p = await (await fetch('/api/update/install', {method:'POST'})).json(); }catch{ p = {phase:'error', error:'無法開始下載'}; }
+  while(p.phase === 'download' || p.phase === 'unpack'){
+    txt.textContent = p.phase === 'unpack' ? '準備安裝程式…' : '下載中 ' + (p.total ? Math.round(p.done / p.total * 100) : 0) + '%';
+    await new Promise(r => setTimeout(r, 300));
+    try{ p = await (await fetch('/api/update/progress')).json(); }catch{ break; }
+  }
+  if(p.phase === 'launch'){ txt.textContent = '開啟安裝程式中，本程式會自動關閉'; return; }
+  txt.textContent = (p.error || '更新失敗') + '。';
+  btn.textContent = '到下載頁'; btn.dataset.auto = ''; btn.removeAttribute('aria-disabled'); btn.style.pointerEvents = '';
 }
 function renderUpdAuto(){ const on = LS.get('updAuto', true); $('bUpdAuto').textContent = '開啟時自動檢查：' + (on ? '開' : '關'); $('bUpdAuto').setAttribute('aria-pressed', String(on)); }
 

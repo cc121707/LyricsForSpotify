@@ -90,6 +90,8 @@ func apiMux() *http.ServeMux {
 	m.HandleFunc("/api/qq/search", qqSearch)
 	m.HandleFunc("/api/cover", coverProxy)
 	m.HandleFunc("/api/update", updateCheck)
+	m.HandleFunc("/api/update/install", updateInstall)
+	m.HandleFunc("/api/update/progress", updateProgress)
 	m.HandleFunc("/api/qq/lyric", qqLyric)
 	m.HandleFunc("/auth/poll", func(w http.ResponseWriter, r *http.Request) {
 		authMu.Lock()
