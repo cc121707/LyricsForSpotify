@@ -1,0 +1,47 @@
+name: Publish
+
+# Change the VERSION file on main (e.g. 5.3.2) → builds the installer and publishes release v5.3.2.
+# Can also be started by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(tr -d ' \r\n' < VERSION)
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "exists=1" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-go@v5
+        if: steps.v.outputs.exists != '1'
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        if: steps.v.outputs.exists != '1'
+        run: |
+          sudo apt-get update && sudo apt-get install -y llvm zip
+          bash scripts/build.sh "${{ steps.v.outputs.v }}"
+
+      - name: Publish release
+        if: steps.v.outputs.exists != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.v }}"
+          gh release create "v$V" "build/LyricsForSpotify-v$V-Setup.zip" \
+            --target "$GITHUB_SHA" --title "Lyrics for Spotify v$V" --generate-notes
