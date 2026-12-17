@@ -1,0 +1,32 @@
+name: Release
+
+# Push a tag like v5.3.2 → builds the installer and publishes a GitHub Release.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install llvm (resource compiler)
+        run: sudo apt-get update && sudo apt-get install -y llvm zip
+
+      - name: Build
+        run: bash scripts/build.sh "${GITHUB_REF_NAME#v}"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/LyricsForSpotify-*-Setup.zip \
+            --title "Lyrics for Spotify $GITHUB_REF_NAME" --generate-notes
