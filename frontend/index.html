@@ -150,6 +150,12 @@
   body.three #lyricsWrap{mask-image:none;-webkit-mask-image:none}
   body.three .line:not(.active){transform-origin:left center;transform:scale(.82);filter:blur(.6px)}
   body.three .line.past:not(.far){opacity:.55}
+  /* 半圓（轉盤）模式：圓心在歌詞區左邊外面，行沿著半圓排；transform 由 arcLayout() 設定 */
+  body.arc #lyricsWrap{mask-image:linear-gradient(transparent 0%,#000 12%,#000 88%,transparent 100%);-webkit-mask-image:linear-gradient(transparent 0%,#000 12%,#000 88%,transparent 100%)}
+  body.arc #lyrics{bottom:0;padding:0;transform:none!important}
+  body.arc .line{position:absolute;top:50%;left:calc(-1 * var(--arcP,400px));width:max-content;margin:0;white-space:nowrap;transform-origin:0 50%;transition:transform .7s cubic-bezier(.2,.7,.2,1),opacity .5s,visibility .5s,color .35s,filter .35s}
+  body.arc .line:not(.active) .tr{display:none}
+  @media (prefers-reduced-motion:reduce){body.arc .line{transition:opacity .2s,color .2s}}
   /* fluid background */
   #fluid{position:fixed;inset:0;z-index:0;opacity:0;transition:opacity 1.4s;overflow:hidden;background:var(--c0,#120c1c)}
   body.bg-fluid #fluid{opacity:1} body.bg-fluid .bg{opacity:0!important}
@@ -1006,19 +1012,36 @@ function frame(){
   }
   requestAnimationFrame(frame);
 }
+function arcLayout(idx){
+  const wrap = $('lyricsWrap'), els = $('lyrics').children, W = wrap.clientWidth, H = wrap.clientHeight;
+  const P = H * 0.9, base = Math.max(24, W * 0.05), fs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lyric-size')) || 34;
+  const step0 = Math.atan(fs * 1.9 / (P + base)), far = Math.min(1.2, 4 * step0);   // outermost visible line, radians
+  const start = base + (P + base) * (1 - Math.cos(far)), r = P + start;   // push right so the far lines' left edge stays on screen
+  const step = Math.atan(fs * 1.9 / r) * 180 / Math.PI, avail = W - base - 24, c = Math.max(0, idx);
+  $('lyrics').style.setProperty('--arcP', P + 'px');
+  for(let i=0;i<els.length;i++){
+    const k = i - c, a = k * step, hide = Math.abs(k) > 4 || Math.abs(a) > 80, e = els[i];
+    const s = Math.min(1, avail / Math.max(1, e.offsetWidth)) * (k ? 0.8 : 1);
+    e.style.transform = `translateY(-50%) rotate(${a}deg) translateX(${r}px) scale(${s})`;
+    e.style.opacity = hide ? 0 : k ? Math.max(.15, 1 - Math.abs(k) * .18) : 1;
+    e.style.visibility = hide ? 'hidden' : '';
+  }
+}
 function setActive(idx){
   const box = $('lyrics'); const els = box.children;
   activeIdx = idx;
+  const m = modeNow();
   for(let i=0;i<els.length;i++){
     const c = els[i].classList;
     c.toggle('active', i===idx); c.toggle('past', i<idx); c.toggle('near', Math.abs(i-idx)<=2 && i!==idx);
-    c.toggle('far', lineMode === 2 ? (idx < 0 ? i > 0 : (i < idx || i > idx+1)) : (idx < 0 ? i > 0 : Math.abs(i-idx) > 1));
+    c.toggle('far', m === 'arc' ? false : m === 2 ? (idx < 0 ? i > 0 : (i < idx || i > idx+1)) : (idx < 0 ? i > 0 : Math.abs(i-idx) > 1));
   }
+  if(m === 'arc') return arcLayout(idx);
   const target = els[Math.max(0,idx)];
   if(target){
     const wrapH = box.parentElement.clientHeight;
     let y;
-    if(lineMode === 2){
+    if(m === 2){
       const nxt = els[idx+1];
       const pairH = (nxt ? nxt.offsetTop + nxt.offsetHeight : target.offsetTop + target.offsetHeight) - target.offsetTop;
       y = target.offsetTop - Math.max(0, (wrapH - pairH) / 2);
@@ -1045,13 +1068,23 @@ function wake(){
 ['mousemove','mousedown','keydown','touchstart','wheel'].forEach(ev=>document.addEventListener(ev, wake, {passive:true}));
 
 /* ---------- line mode ---------- */
-let lineMode = LS.get('lines', LS.get('three', true) === false ? 0 : 3);   // 3, 2, or 0 (= all)
-let threeLines = lineMode > 0;
-function applyLineMode(){
-  threeLines = lineMode > 0;
+const LINE_MODES = [3, 2, 0, 'arc'];
+let lineMode = LS.get('lines', LS.get('three', true) === false ? 0 : 3);   // 3, 2, 0 (= all) or 'arc' (半圓)
+if(!LINE_MODES.includes(lineMode)) lineMode = 3;
+let threeLines = lineMode === 3 || lineMode === 2;
+// 小視窗太矮，半圓會擠，自動改用 3 行
+function modeNow(){ return lineMode === 'arc' && isMini ? 3 : lineMode; }
+function applyModeClasses(){
+  const m = modeNow();
+  threeLines = m === 3 || m === 2;
   document.body.classList.toggle('three', threeLines);
-  $('bLines').textContent = lineMode ? lineMode + ' 行' : '全部';
+  if(document.body.classList.toggle('arc', m === 'arc') === false)
+    for(const e of $('lyrics').children){ e.style.transform = ''; e.style.opacity = ''; e.style.visibility = ''; }
+}
+function applyLineMode(){
+  $('bLines').textContent = lineMode === 'arc' ? '半圓' : lineMode ? lineMode + ' 行' : '全部';
   applyMini();
+  applyModeClasses();
   if(activeIdx >= 0) setActive(activeIdx);
 }
 
@@ -1060,11 +1093,11 @@ let isMini = false;
 function applyMini(){
   const mini = innerWidth < 720 || innerHeight < 480;
   document.body.classList.toggle('tiny', mini && innerHeight < 200);
-  if(mini !== isMini){ isMini = mini; document.body.classList.toggle('mini', mini); $('bMini').textContent = mini ? '大視窗' : '小視窗'; }
+  if(mini !== isMini){ isMini = mini; document.body.classList.toggle('mini', mini); $('bMini').textContent = mini ? '大視窗' : '小視窗'; if(lineMode === 'arc') applyModeClasses(); }
   // lyric size follows the window in mini mode (never larger than the user's own setting)
   const user = LS.get('font', 34);
   if(mini){
-    const rows = lineMode || 3;
+    const rows = typeof lineMode === 'number' && lineMode ? lineMode : 3;
     const tr = false;   // translations are hidden in mini mode
     const perLine = 1.35 + 0.35 + (tr ? 0.52*1.35 + 0.13 : 0);   // line-height + margin (+ translation), in em
     const avail = Math.max(40, $('lyricsWrap').clientHeight - 6);
@@ -1298,7 +1331,7 @@ const ACTIONS = [
   ['offPlus','歌詞延後 0.25 秒','ArrowRight', ()=>setOffset(offset+0.25)],
   ['search','換歌詞','s', ()=>$('bSearch').click()],
   ['tr','翻譯開／關','t', ()=>{ if(!$('bTr').hidden) $('bTr').click(); }],
-  ['lines','行數（3／2／全部）','l', ()=>$('bLines').click()],
+  ['lines','歌詞排法（3 行／2 行／全部／半圓）','l', ()=>$('bLines').click()],
   ['mini','小視窗','w', ()=>$('bMini').click()],
   ['full','全螢幕','f', ()=>$('bFull').click()],
   ['clear','透明模式','o', ()=>$('bClear').click()],
@@ -1996,7 +2029,7 @@ function bind(){
   document.addEventListener('click', e=>{ if(!$('toolbar').contains(e.target)) $('more').hidden = true; });
   $('cover').onerror = ()=>{ $('cover').style.visibility='hidden'; };
   $('cover').onload = ()=>{ $('cover').style.visibility=''; };
-  $('bLines').onclick = ()=>{ lineMode = lineMode === 3 ? 2 : lineMode === 2 ? 0 : 3; LS.set('lines', lineMode); applyLineMode(); };
+  $('bLines').onclick = ()=>{ lineMode = LINE_MODES[(LINE_MODES.indexOf(lineMode) + 1) % LINE_MODES.length]; LS.set('lines', lineMode); applyLineMode(); };
   $('bMini').onclick = toggleMiniWindow;
   $('bTools').onclick = ()=>{ const open = $('toolbar').classList.toggle('open'); $('bTools').setAttribute('aria-expanded', open); $('bTools').setAttribute('aria-label', open ? '收起工具列' : '顯示工具列'); if(!open) $('more').hidden = true; };
   $('wPin').onclick = toggleTop;
