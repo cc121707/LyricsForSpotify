@@ -1,0 +1,9 @@
+# build output
+build/
+*.exe
+*.syso
+*.res
+*.zip
+# private handover notes — never commit
+交接文件.md
+*交接*

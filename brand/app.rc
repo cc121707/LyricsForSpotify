@@ -1,0 +1,26 @@
+3 ICON "app.ico"
+1 24 "app.manifest"
+1 VERSIONINFO
+FILEVERSION 5,3,1,0
+PRODUCTVERSION 5,3,1,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040404b0"
+    BEGIN
+      VALUE "CompanyName", "老漢"
+      VALUE "FileDescription", "Lyrics for Spotify"
+      VALUE "FileVersion", "5.3.1"
+      VALUE "ProductName", "Lyrics for Spotify"
+      VALUE "ProductVersion", "5.3.1"
+      VALUE "OriginalFilename", "LyricsForSpotify.exe"
+      VALUE "LegalCopyright", "prod by 老漢"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0404, 1200
+  END
+END
