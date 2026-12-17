@@ -25,9 +25,6 @@ TAGS="desktop,production"
 go build -tags "$TAGS" -ldflags "-H windowsgui -s -w -X main.appVersion=$V" -o setup/LyricsForSpotify.exe .
 (cd setup && go build -tags "$TAGS" -ldflags "-H windowsgui -s -w -X main.version=$V" -o ../build/LyricsForSpotify-Setup.exe .)
 
-# Release zip: installer + user docs only
-rm -rf build/zip && mkdir -p build/zip
-cp build/LyricsForSpotify-Setup.exe 使用說明.txt build/zip/
-cp setup/terms.txt build/zip/使用條款與隱私聲明.txt
-(cd build/zip && zip -qr "../LyricsForSpotify-v$V-Setup.zip" .)
+# Release zip: the installer only (terms are shown inside the installer)
+(cd build && rm -f "LyricsForSpotify-v$V-Setup.zip" && zip -q "LyricsForSpotify-v$V-Setup.zip" LyricsForSpotify-Setup.exe)
 echo "built build/LyricsForSpotify-v$V-Setup.zip"
