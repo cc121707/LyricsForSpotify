@@ -117,8 +117,11 @@
   @media (prefers-reduced-motion:reduce){#toolbar > .tb, #bTools svg{transition:none!important}}
   body.clear .ctl:not(.big){background:rgba(0,0,0,.5)} body.clear .ctl.big{box-shadow:0 2px 10px rgba(0,0,0,.5)}
   body.clear #bar{background:rgba(0,0,0,.45)} body.clear #barfill{box-shadow:0 0 4px rgba(0,0,0,.6)}
-  #opRow{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 12px;font-size:13px}
-  #opRow input{width:120px;accent-color:#fff}
+  #clearRow{display:inline-flex;align-items:center;gap:6px;cursor:default;font-weight:600;padding:4px 12px 4px 14px}
+  #toolbar.open > #clearRow:not(#bTools){max-width:240px}
+  #clearRow input{width:84px;accent-color:#1ed760;cursor:pointer}
+  #clearVal{min-width:3ch;text-align:right;font-variant-numeric:tabular-nums}
+  body.mini #clearRow input{width:56px}
   /* mini window */
   body.mini main{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:4px;padding:8px 12px 22px}
   body.mini #side{flex-direction:row!important;align-items:center;gap:10px;opacity:1!important}
@@ -142,7 +145,7 @@
   body.mini footer{font-size:9px;padding:3px;line-height:1.2}
   body.mini #toolbar{top:auto;bottom:20px;right:6px;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 12px)}
   body.mini #toolbar .tb{font-size:11px;padding:4px 8px}
-  body.mini #toolbar > .tb:not(#bLines):not(#bMini):not(#bClear):not(#bMore):not(#bTools){display:none}
+  body.mini #toolbar > .tb:not(#bLines):not(#bMini):not(#clearRow):not(#bMore):not(#bTools){display:none}
   body.mini #more{bottom:calc(100% + 6px);top:auto;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;width:min(420px,calc(100vw - 12px))}
   body.mini.idle #side{opacity:.75!important}
   .line{transition:color .35s,transform .35s,filter .35s,opacity .45s,visibility .45s}
@@ -300,7 +303,7 @@
   #more[hidden]{display:none}
   #toolbar{position:fixed;right:16px;bottom:44px;z-index:3;display:flex;gap:8px;flex-wrap:nowrap;justify-content:flex-end;opacity:.5;transition:opacity .3s}
   #toolbar:hover,#toolbar:focus-within{opacity:1}
-  button.tb,.btn{min-height:34px;background:var(--panel);color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:7px 16px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;backdrop-filter:blur(10px);transition:background .15s,transform .1s}
+  button.tb,label.tb,.btn{min-height:34px;background:var(--panel);color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:7px 16px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;backdrop-filter:blur(10px);transition:background .15s,transform .1s}
   button.tb:active,.btn:active{transform:scale(.97)}
   button.tb:hover,.btn:hover{background:var(--s3);border-color:rgba(255,255,255,.22)}
   button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -377,7 +380,6 @@
 
 <div id="toolbar" role="toolbar" aria-label="工具列">
   <div id="more" hidden>
-    <label id="opRow">背景不透明度 <input type="range" id="iOpacity" min="30" max="100" step="5"> <span id="opVal"></span></label>
     <button class="tb" id="bMVSet">MV 設定</button>
     <button class="tb" id="bPaste" title="貼上自己的 LRC">貼歌詞</button>
     <button class="tb" id="bOffMinus" title="歌詞提早 0.25 秒（←）">歌詞 −0.25s</button>
@@ -386,12 +388,11 @@
     <button class="tb" id="bSmaller" aria-label="字變小">字 A−</button>
     <button class="tb" id="bBigger" aria-label="字變大">字 A+</button>
   </div>
-  <button class="tb" id="bBg" title="切換背景：封面／流動（B）">背景：封面</button>
-  <button class="tb" id="bMV" title="MV 背景開關（M）">MV</button>
-  <button class="tb" id="bLines" title="歌詞行數（L）">3 行</button>
+  <button class="tb" id="bLines" title="歌詞排法（L）">3 行</button>
+  <label class="tb" id="clearRow" title="背景透明度（O 快速切換）">透明 <input type="range" id="iClear" min="0" max="100" step="5" aria-label="背景透明度"> <span id="clearVal"></span></label>
+  <button class="tb" id="bBg" title="切換背景：封面／流動／MV（B）">背景：封面</button>
   <button class="tb" id="bTr" hidden title="顯示／隱藏翻譯（T）">翻譯</button>
   <button class="tb" id="bSearch" title="手動搜尋其他版本（S）">換歌詞</button>
-  <button class="tb" id="bClear" title="透明模式：不透明／半透明／透明背景（O）">不透明</button>
   <button class="tb" id="bMini" title="縮成小視窗／放回大視窗（W）">小視窗</button>
   <button class="tb" id="bFull" title="全螢幕（F）">全螢幕</button>
   <button class="tb" id="bMore" aria-expanded="false" aria-controls="more">⋯ 更多</button>
@@ -1136,16 +1137,21 @@ async function toggleMiniWindow(){
 /* ---------- window: transparency & always-on-top (done by the exe via Win32) ---------- */
 let clearMode = LS.get('clear', 0);      // 0 opaque, 1 semi-transparent, 2 see-through background
 let onTop = LS.get('top', false);
-let opacity = LS.get('opacity', 80);     // percent, used by modes 1 and 2
+let opacity = LS.get('opacity', 80);     // percent background opacity in mode 1
+const clearPct = () => clearMode === 0 ? 0 : clearMode === 2 ? 100 : 100 - opacity;
+function setClearPct(t){
+  t = Math.max(0, Math.min(100, Math.round(t / 5) * 5));
+  clearMode = t === 0 ? 0 : t === 100 ? 2 : 1;
+  if(clearMode === 1) opacity = 100 - t;
+  LS.set('clear', clearMode); LS.set('opacity', opacity);
+}
 async function applyWin(quiet){
   const de = document.documentElement, b = document.body;
   de.classList.toggle('clear', clearMode === 2); b.classList.toggle('clear', clearMode === 2);
   de.classList.toggle('semi', clearMode === 1);  b.classList.toggle('semi', clearMode === 1);
   b.style.setProperty('--op', (opacity/100).toFixed(2));
-  $('bClear').textContent = ['不透明','半透明','透明背景'][clearMode];
+  $('iClear').value = clearPct(); $('clearVal').textContent = clearPct() + '%';
   $('wPin').classList.toggle('on', onTop); $('wPin').setAttribute('aria-pressed', String(onTop));
-  $('iOpacity').value = opacity; $('opVal').textContent = opacity + '%';
-  $('opRow').style.display = clearMode === 1 ? '' : 'none';
   if(NATIVE){ try{ RT.WindowSetAlwaysOnTop(onTop); }catch{} }
 }
 
@@ -1232,7 +1238,7 @@ const GUIDE = [
   {art:'lyrics', t:'歌詞會自動找', d:'會依序查 LRCLIB、網易雲、QQ 音樂三個歌詞庫：中文歌先找網易雲（還有翻譯），外國流行、饒舌先找 LRCLIB，找不到再換下一個。不滿意就按「換歌詞」挑別的版本，程式會記住你選的。'},
   {art:'sync', t:'找不到？自己對時間', d:'「⋯ 更多 → 貼歌詞」→ 按「在 Genius 找這首」複製歌詞貼上 → 按「跟歌對時」，播歌時每唱到一句按一下 <kbd>空白</kbd>，就變成會同步的歌詞。'},
   {art:'window', t:'視窗怎麼用', d:'拖曳上方標題列或任何空白處移動視窗，拖曳邊緣調整大小。右上 📌 讓視窗一直在最上層；「小視窗」縮到角落，再按一次回到原本的位置。'},
-  {art:'clear', t:'透明模式', d:'按右下角的箭頭展開工具列，再按「不透明」可以切換：<b>不透明 → 半透明 → 透明背景</b>。透明背景只剩歌詞浮在桌面上，配小視窗和 📌 置頂最好用。'},
+  {art:'clear', t:'透明模式', d:'按右下角的箭頭展開工具列，拉「透明」拉桿：<b>0% 不透明 → 中間半透明 → 100% 透明背景</b>。透明背景只剩歌詞浮在桌面上，配小視窗和 📌 置頂最好用。'},
   {art:'drawer', t:'左上 ☰：歌單與設定', d:'「接下來」和「我的歌單」裡的歌點一下就播；「設定」裡有連接（Spotify、YouTube MV）、快捷鍵自訂、外觀與歌詞，以及「教學」可以隨時回來看。'},
   {art:'keys', t:'快捷鍵（可在 設定 → 快捷鍵 自訂）', d:'<kbd>空白</kbd> 播放/暫停　<kbd>N</kbd>/<kbd>P</kbd> 上下一首　<kbd>Q</kbd> 歌單　<kbd>W</kbd> 小視窗　<kbd>O</kbd> 透明　<kbd>K</kbd> 置頂　<kbd>L</kbd> 行數　<kbd>←</kbd><kbd>→</kbd> 歌詞快慢'}
 ];
@@ -1334,10 +1340,10 @@ const ACTIONS = [
   ['lines','歌詞排法（3 行／2 行／全部／半圓）','l', ()=>$('bLines').click()],
   ['mini','小視窗','w', ()=>$('bMini').click()],
   ['full','全螢幕','f', ()=>$('bFull').click()],
-  ['clear','透明模式','o', ()=>$('bClear').click()],
+  ['clear','透明度（0%／50%／100% 快速切換）','o', ()=>{ const t = clearPct(); setClearPct(t === 0 ? 50 : t < 100 ? 100 : 0); applyWin(); }],
   ['top','視窗置頂','k', ()=>toggleTop()],
-  ['bg','背景（封面／流動）','b', ()=>$('bBg').click()],
-  ['mv','MV 開／關','m', ()=>$('bMV').click()],
+  ['bg','背景（封面／流動／MV）','b', ()=>$('bBg').click()],
+  ['mv','MV 開／關','m', ()=>{ mvOn = !mvOn; LS.set('mv', mvOn); updateMV(); applyBgMode(); }],
 ];
 const normKey = k => (k && k.length === 1) ? k.toLowerCase() : k;
 const keyName = k => ({' ':'空白','ArrowLeft':'←','ArrowRight':'→','ArrowUp':'↑','ArrowDown':'↓','':'（無）'}[k] ?? (k.length === 1 ? k.toUpperCase() : k));
@@ -1648,7 +1654,7 @@ async function openPlaylist(pl){
 let bgMode = LS.get('bgmode','cover');
 function applyBgMode(){
   document.body.classList.toggle('bg-fluid', bgMode==='fluid');
-  $('bBg').textContent = '背景：' + (bgMode==='fluid' ? '流動' : '封面');
+  $('bBg').textContent = '背景：' + (mvOn ? 'MV' : bgMode==='fluid' ? '流動' : '封面');
 }
 const coverSrc = url => (NATIVE && url) ? '/api/cover?u=' + encodeURIComponent(url) : url;
 function extractColors(url){
@@ -1839,7 +1845,7 @@ async function autoMV(t){
 }
 function hideMV(){ document.body.classList.remove('mv'); $('mvLayer').classList.remove('on'); try{ ytPlayer?.pauseVideo(); }catch{} }
 async function updateMV(){
-  $('bMV').textContent = mvOn ? 'MV：開' : 'MV：關';
+  applyBgMode();
   const t = track;
   if(!mvOn || !t){ hideMV(); return; }
   const id = await findMV(t);
@@ -2041,12 +2047,9 @@ function bind(){
     const a = e.target.closest('a[target="_blank"]');
     if(a && !a.dataset.auto && NATIVE && /^https?:/.test(a.href)){ e.preventDefault(); RT.BrowserOpenURL(a.href); }
   }, true);
-  $('bClear').onclick = ()=>{ clearMode = (clearMode + 1) % 3; LS.set('clear', clearMode); applyWin();
-    if(clearMode === 1) toast('半透明：背景不透明度可在「⋯ 更多」調整');
-    if(clearMode === 2) toast('透明背景：只剩歌詞浮在桌面上；拖曳空白處可以移動視窗'); };
+  $('iClear').addEventListener('input', ()=>{ setClearPct(+$('iClear').value); applyWin(true); });
+  $('iClear').addEventListener('change', ()=>{ applyWin(); if(clearMode === 2) toast('透明背景：只剩歌詞浮在桌面上；拖曳空白處可以移動視窗'); });
 
-  $('iOpacity').addEventListener('input', ()=>{ opacity = +$('iOpacity').value; LS.set('opacity', opacity); applyWin(true); });
-  $('iOpacity').addEventListener('change', ()=>applyWin());
   $('cPrev').onclick = async ()=>{
     // like Spotify: past 3 s, ⏮ restarts the song; with no previous song, it restarts instead of failing
     if(currentSec() > 3){ seekFraction(0); return; }
@@ -2070,14 +2073,18 @@ function bind(){
   $('main').addEventListener('mousedown', e=>{ if(!$('drawer').hidden && !e.target.closest('button')) closeDrawer(); });
   $('tabQueue').onclick = ()=>{ dTab='queue'; renderDrawer(); };
   $('tabLists').onclick = ()=>{ dTab='lists'; renderDrawer(); };
-  $('bBg').onclick = ()=>{ bgMode = bgMode==='fluid' ? 'cover' : 'fluid'; LS.set('bgmode', bgMode); applyBgMode(); };
-  $('bMV').onclick = ()=>{ mvOn = !mvOn; LS.set('mv', mvOn); updateMV(); };
+  $('bBg').onclick = ()=>{
+    if(mvOn){ mvOn = false; bgMode = 'cover'; }
+    else if(bgMode === 'cover') bgMode = 'fluid';
+    else mvOn = true;
+    LS.set('bgmode', bgMode); LS.set('mv', mvOn); applyBgMode(); updateMV();
+  };
   $('bMVSet').onclick = openMVDialog;
   $('bCloseMV').onclick = ()=>$('dMV').close();
   $('bMVSave').onclick = ()=>{
     if(!track) return; const id = ytIdFrom($('iMV').value);
     if(!id){ $('mvStatus').textContent = '看不懂這個連結，請貼 YouTube 影片網址'; return; }
-    LS.set('mvman_'+track.id, id); mvOn = true; LS.set('mv', true); $('dMV').close(); updateMV();
+    LS.set('mvman_'+track.id, id); mvOn = true; LS.set('mv', true); $('dMV').close(); updateMV(); applyBgMode();
   };
   $('bMVClear').onclick = ()=>{ if(!track) return; LS.set('mvman_'+track.id, ''); $('dMV').close(); updateMV(); };
   $('bMVKeySave').onclick = ()=>{
@@ -2158,7 +2165,7 @@ async function start(){
   bind();
   wake();
   setFont(LS.get('font',34));
-  applyBgMode(); applyLineMode(); applyWin(true); $('bMV').textContent = mvOn ? 'MV：開' : 'MV：關';
+  applyBgMode(); applyLineMode(); applyWin(true);
   if(!LS.get('tok')){ showMsg('尚未連接 Spotify：照左邊「設定」的步驟操作（左上 ☰ 可以隨時打開）'); if(LS.get('tourDone')) openSettings(); }
   if(!LS.get('tourDone')) openTour();
   else{ poll(); if(!hasScope('playlist-read-private')) toast('新版加了歌單功能：到左上 ☰ →「設定」重新登入一次即可使用'); }
