@@ -25,6 +25,14 @@ TAGS="desktop,production"
 go build -tags "$TAGS" -ldflags "-H windowsgui -s -w -X main.appVersion=$V" -o setup/LyricsForSpotify.exe .
 (cd setup && go build -tags "$TAGS" -ldflags "-H windowsgui -s -w -X main.version=$V" -o ../build/LyricsForSpotify-Setup.exe .)
 
+# Release notes: this version's section of CHANGELOG.md, plus screenshots if docs/screens exists
+awk -v h="## v$V" 'index($0,h)==1{f=1; i=index($0,"— "); if(i) print "### " substr($0,i+4); next} /^## /{f=0} f' CHANGELOG.md > build/notes.md
+if ls docs/screens/*.jpg >/dev/null 2>&1; then
+  printf '\n### 畫面\n' >> build/notes.md
+  for f in docs/screens/*.jpg; do printf '\n![](https://raw.githubusercontent.com/cc121707/LyricsForSpotify/main/%s)\n' "$f" >> build/notes.md; done
+fi
+printf '\n---\n下載下面的 zip，解壓後執行 `LyricsForSpotify-Setup.exe`。需要 Spotify Premium。完整更新紀錄見 [CHANGELOG](https://github.com/cc121707/LyricsForSpotify/blob/main/CHANGELOG.md)。\n' >> build/notes.md
+
 # Release zip: the installer only (terms are shown inside the installer)
 (cd build && rm -f "LyricsForSpotify-v$V-Setup.zip" && zip -q "LyricsForSpotify-v$V-Setup.zip" LyricsForSpotify-Setup.exe)
 echo "built build/LyricsForSpotify-v$V-Setup.zip"
