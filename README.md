@@ -2,6 +2,16 @@
 
 Windows 上的 Spotify 同步歌詞程式：沉浸式全螢幕、小視窗、透明背景、專輯封面流動背景、MV 切換。
 
+![封面背景](docs/screens/1-cover.jpg)
+
+| 流動背景 | 半圓模式 |
+|---|---|
+| ![流動背景](docs/screens/2-fluid.jpg) | ![半圓模式](docs/screens/3-arc.jpg) |
+
+![小視窗＋透明背景](docs/screens/4-mini-transparent.jpg)
+
+畫面中的歌曲、封面與歌詞皆為示範內容。
+
 ## 下載
 
 到 [Releases](https://github.com/cc121707/LyricsForSpotify/releases/latest) 下載最新的 `LyricsForSpotify-vX.Y.Z-Setup.zip`，解壓後執行 `LyricsForSpotify-Setup.exe`。
