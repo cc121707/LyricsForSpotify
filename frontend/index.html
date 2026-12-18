@@ -167,6 +167,16 @@
   body.arc #lyrics{bottom:0;padding:0;transform:none!important}
   body.arc .line{position:absolute;top:50%;left:calc(-1 * var(--arcP,400px));width:max-content;margin:0;white-space:nowrap;transform-origin:0 50%;transition:transform .7s cubic-bezier(.2,.7,.2,1),opacity .5s,visibility .5s,color .35s,filter .35s}
   body.arc .line:not(.active) .tr{display:none}
+  /* 逐字模式：一次一句，以詞為單位在前 70% 時間長出來 */
+  #wordLine{display:none;position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;padding:0 6%;text-align:center;pointer-events:none;font-family:"Microsoft JhengHei","微軟正黑體",var(--font);font-weight:700;line-height:1.2;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+  body.word #lyrics{visibility:hidden}
+  body.word #wordLine{display:flex}
+  body.word #lyricsWrap{mask-image:none;-webkit-mask-image:none}
+  #wordLine .w{display:inline-block;white-space:pre;opacity:0;filter:blur(6px);transform:translateY(.15em) scale(1.08);transition:opacity .28s,filter .28s,transform .28s}
+  #wordLine .w.on{opacity:1;filter:none;transform:none}
+  #wordLine .tr{display:block;margin-top:.6em;font-size:.4em;font-weight:400;color:rgba(255,255,255,.75)}
+  body.clear #wordLine{text-shadow:0 0 3px #000,0 2px 8px #000}
+  @media (prefers-reduced-motion:reduce){#wordLine .w{transition:none;filter:none;transform:none}}
   @media (prefers-reduced-motion:reduce){body.arc .line{transition:opacity .2s,color .2s}}
   /* fluid background */
   #fluid{position:fixed;inset:0;z-index:0;opacity:0;transition:opacity 1.4s;overflow:hidden;background:var(--c0,#120c1c)}
@@ -383,6 +393,7 @@
 
   <section id="lyricsWrap" aria-label="歌詞">
     <div id="lyrics"></div>
+    <div id="wordLine" aria-hidden="true"></div>
     <div id="msg"></div>
   </section>
 </main>
@@ -1016,6 +1027,7 @@ function frame(){
         const span = Math.max(0.3, Math.min(end-start, 12));
         const p = Math.max(0, Math.min(1, (s-start)/(span*0.92)));
         el.style.setProperty('--p', (p*100).toFixed(1)+'%');
+        if(lineMode === 'word') wordProgress(Math.max(0, (s-start)/span));
       }
     }
     document.body.classList.toggle('playing-off', !playing);
@@ -1037,6 +1049,27 @@ function arcLayout(idx){
     e.style.visibility = hide ? 'hidden' : '';
   }
 }
+let wordSegs = [], wordShown = -1;
+const segmenter = Intl.Segmenter ? new Intl.Segmenter('zh', {granularity:'word'}) : null;
+function renderWord(idx){
+  const box = $('wordLine'), l = lines[idx];
+  box.textContent = ''; wordSegs = []; wordShown = -1;
+  if(!l || !l.text.trim()) return;
+  const n = [...l.text.trim()].length;   // 短句放大，模仿重點詞
+  box.style.fontSize = `calc(var(--lyric-size) * ${n <= 2 ? 2.4 : n <= 5 ? 1.8 : n <= 12 ? 1.3 : 1})`;
+  const parts = segmenter ? [...segmenter.segment(l.text.trim())].map(x => x.segment) : l.text.trim().split(/(\s+)/);
+  const row = document.createElement('div');
+  for(const t of parts){ const w = document.createElement('span'); w.className = 'w'; w.textContent = t; row.appendChild(w); if(t.trim()) wordSegs.push(w); }
+  box.appendChild(row);
+  if(l.tr && !document.body.classList.contains('no-tr')){ const tr = document.createElement('span'); tr.className = 'tr'; tr.textContent = l.tr; box.appendChild(tr); }
+}
+// q: 0..1 progress through this line; words finish by 70% so they never trail the singer
+function wordProgress(q){
+  const k = Math.min(wordSegs.length, Math.floor(q / 0.7 * wordSegs.length) + 1);
+  if(k === wordShown) return; wordShown = k;
+  wordSegs.forEach((w, i) => w.classList.toggle('on', i < k));
+  for(const w of $('wordLine').querySelectorAll('.w')) if(!w.textContent.trim()) w.classList.add('on');
+}
 function setActive(idx){
   const box = $('lyrics'); const els = box.children;
   activeIdx = idx;
@@ -1047,6 +1080,7 @@ function setActive(idx){
     c.toggle('far', m === 'arc' ? false : m === 2 ? (idx < 0 ? i > 0 : (i < idx || i > idx+1)) : (idx < 0 ? i > 0 : Math.abs(i-idx) > 1));
   }
   if(m === 'arc') return arcLayout(idx);
+  if(m === 'word') return renderWord(idx);
   const target = els[Math.max(0,idx)];
   if(target){
     const wrapH = box.parentElement.clientHeight;
@@ -1078,7 +1112,7 @@ function wake(){
 ['mousemove','mousedown','keydown','touchstart','wheel'].forEach(ev=>document.addEventListener(ev, wake, {passive:true}));
 
 /* ---------- line mode ---------- */
-const LINE_MODES = [3, 2, 0, 'arc'];
+const LINE_MODES = [3, 2, 0, 'arc', 'word'];
 let lineMode = LS.get('lines', LS.get('three', true) === false ? 0 : 3);   // 3, 2, 0 (= all) or 'arc' (半圓)
 if(!LINE_MODES.includes(lineMode)) lineMode = 3;
 let threeLines = lineMode === 3 || lineMode === 2;
@@ -1088,11 +1122,13 @@ function applyModeClasses(){
   const m = modeNow();
   threeLines = m === 3 || m === 2;
   document.body.classList.toggle('three', threeLines);
+  document.body.classList.toggle('word', m === 'word');
+  if(m !== 'word') $('wordLine').textContent = '';
   if(document.body.classList.toggle('arc', m === 'arc') === false)
     for(const e of $('lyrics').children){ e.style.transform = ''; e.style.opacity = ''; e.style.visibility = ''; }
 }
 function applyLineMode(){
-  $('bLines').textContent = lineMode === 'arc' ? '半圓' : lineMode ? lineMode + ' 行' : '全部';
+  $('bLines').textContent = lineMode === 'arc' ? '半圓' : lineMode === 'word' ? '逐字' : lineMode ? lineMode + ' 行' : '全部';
   applyMini();
   applyModeClasses();
   if(activeIdx >= 0) setActive(activeIdx);
@@ -1346,7 +1382,7 @@ const ACTIONS = [
   ['offPlus','歌詞延後 0.25 秒','ArrowRight', ()=>setOffset(offset+0.25)],
   ['search','換歌詞','s', ()=>$('bSearch').click()],
   ['tr','翻譯開／關','t', ()=>{ if(!$('bTr').hidden) $('bTr').click(); }],
-  ['lines','歌詞排法（3 行／2 行／全部／半圓）','l', ()=>$('bLines').click()],
+  ['lines','歌詞排法（3 行／2 行／全部／半圓／逐字）','l', ()=>$('bLines').click()],
   ['mini','小視窗','w', ()=>$('bMini').click()],
   ['full','全螢幕','f', ()=>$('bFull').click()],
   ['clear','透明度（0%／50%／100% 快速切換）','o', ()=>{ const t = clearPct(); setClearPct(t === 0 ? 50 : t < 100 ? 100 : 0); applyWin(); }],
