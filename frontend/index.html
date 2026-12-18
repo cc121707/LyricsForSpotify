@@ -119,9 +119,18 @@
   body.clear #bar{background:rgba(0,0,0,.45)} body.clear #barfill{box-shadow:0 0 4px rgba(0,0,0,.6)}
   #clearRow{display:inline-flex;align-items:center;gap:6px;cursor:default;font-weight:600;padding:4px 12px 4px 14px}
   #toolbar.open > #clearRow:not(#bTools){max-width:240px}
-  #clearRow input{width:84px;accent-color:#1ed760;cursor:pointer}
+  #clearRow input{-webkit-appearance:none;appearance:none;width:84px;height:3px;margin:0;border-radius:2px;background:rgba(255,255,255,.25);cursor:pointer}
+  #clearRow input::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:var(--muted);border:0}
+  #clearRow input:hover::-webkit-slider-thumb,#clearRow input:focus-visible::-webkit-slider-thumb{background:#fff}
+  #clearRow input:focus-visible{outline:2px solid #fff;outline-offset:4px}
   #clearVal{min-width:3ch;text-align:right;font-variant-numeric:tabular-nums}
-  body.mini #clearRow input{width:56px}
+  /* 小視窗：透明度改成左側細直條，往上拉越透明 */
+  body.mini #toolbar > #clearRow{position:fixed;left:6px;top:44px;bottom:34px;flex-direction:column;justify-content:center;gap:6px;padding:8px 0;width:30px;max-width:30px;overflow:visible;font-size:10px;font-weight:400;color:var(--muted);background:none;border:0;backdrop-filter:none}
+  body.mini #clearRow .lbl{display:none}
+  body.mini #clearRow input{writing-mode:vertical-lr;direction:rtl;width:3px;height:100%;max-height:120px}
+  body.mini #clearVal{min-width:0;text-align:center}
+  body.mini #lyrics{transition:transform .6s cubic-bezier(.2,.7,.2,1),left .3s}
+  body.mini:has(#toolbar.open) #lyrics{left:26px}
   /* mini window */
   body.mini main{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:4px;padding:8px 12px 22px}
   body.mini #side{flex-direction:row!important;align-items:center;gap:10px;opacity:1!important}
@@ -389,7 +398,7 @@
     <button class="tb" id="bBigger" aria-label="字變大">字 A+</button>
   </div>
   <button class="tb" id="bLines" title="歌詞排法（L）">3 行</button>
-  <label class="tb" id="clearRow" title="背景透明度（O 快速切換）">透明 <input type="range" id="iClear" min="0" max="100" step="5" aria-label="背景透明度"> <span id="clearVal"></span></label>
+  <label class="tb" id="clearRow" title="背景透明度（O 快速切換）"><span class="lbl">透明</span> <input type="range" id="iClear" min="0" max="100" step="5" aria-label="背景透明度"> <span id="clearVal"></span></label>
   <button class="tb" id="bBg" title="切換背景：封面／流動／MV（B）">背景：封面</button>
   <button class="tb" id="bTr" hidden title="顯示／隱藏翻譯（T）">翻譯</button>
   <button class="tb" id="bSearch" title="手動搜尋其他版本（S）">換歌詞</button>
