@@ -13,7 +13,9 @@ LIBS=android/app/src/main/jniLibs
 mkdir -p "$LIBS/arm64-v8a" "$LIBS/armeabi-v7a"
 LDF="-s -w -X main.appVersion=$V"
 CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags "$LDF" -o "$LIBS/arm64-v8a/libserver.so" ./android/server
-CC=$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi21-clang)
+NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}"
+[ -n "$NDK" ] || NDK=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/ndk/* | sort -V | tail -1)
+CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi21-clang"
 CGO_ENABLED=1 CC="$CC" GOOS=android GOARCH=arm GOARM=7 go build -ldflags "$LDF" -o "$LIBS/armeabi-v7a/libserver.so" ./android/server
 
 gradle -p android --no-daemon assembleRelease -PappVersion="$V"
