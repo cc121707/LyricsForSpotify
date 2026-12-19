@@ -34,7 +34,10 @@ replace golang.org/x/vuln => github.com/golang/vuln v1.0.4
 
 replace golang.org/x/arch => github.com/golang/arch v0.14.0
 
-require github.com/wailsapp/wails/v2 v2.10.2
+require (
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
+	github.com/wailsapp/wails/v2 v2.10.2
+)
 
 require (
 	github.com/bep/debounce v1.2.1 // indirect

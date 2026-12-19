@@ -336,6 +336,10 @@
   dialog{overflow:auto;background:var(--s1);color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:22px;width:min(640px,92vw);max-height:86vh}
   dialog::backdrop{background:rgba(0,0,0,.6)}
   dialog h2{margin:0 0 12px;font-size:20px}
+  .qrbox{display:flex;gap:28px;align-items:center}
+  #qrImg{width:256px;height:256px;border-radius:12px;background:#fff;padding:10px;flex:none;image-rendering:pixelated}
+  #qrDesc{color:var(--muted);line-height:1.6;margin:0}
+  #qrUrl{margin:10px 0 0;font-size:13px;color:var(--muted);word-break:break-all}
   dialog p,dialog li{line-height:1.65;color:rgba(255,255,255,.85);font-size:14px}
   dialog code{background:var(--s3);padding:2px 6px;border-radius:5px}
   label{display:block;font-size:14px;margin:12px 0 6px}
@@ -669,6 +673,20 @@
 </dialog>
 
 <!-- 隱私 -->
+<dialog id="dQR" aria-labelledby="hQR">
+  <div class="qrbox">
+    <img id="qrImg" alt="QR 碼" width="256" height="256">
+    <div>
+      <h2 id="hQR"></h2>
+      <p id="qrDesc"></p>
+      <p id="qrUrl"></p>
+      <div class="row" style="gap:10px;margin-top:16px">
+        <button class="btn" id="qrAlt"></button>
+        <button class="btn" id="qrClose">關閉</button>
+      </div>
+    </div>
+  </div>
+</dialog>
 <dialog id="dPrivacy" aria-labelledby="hPrivacy">
   <h2 id="hPrivacy">隱私與使用說明</h2>
   <p>這是一個在你電腦上執行的個人工具，沒有自己的伺服器，不收集、不上傳任何個人資料。</p>
@@ -703,6 +721,17 @@ const NATIVE = !!(RT && RT.WindowSetAlwaysOnTop);
 const ANDROID = document.documentElement.classList.contains('android');
 if(ANDROID) document.getElementById('toolbar').classList.add('open');   // 手機、電視不收合工具列
 // Android 返回鍵：先關掉開著的東西，沒有就交給系統
+// 電視上的連結和登入：顯示 QR 碼讓手機掃描
+window.showQR = (url, o = {})=>{
+  $('qrImg').src = '/api/qr?u=' + encodeURIComponent(url);
+  $('hQR').textContent = o.title || '用手機掃描開啟';
+  $('qrDesc').textContent = o.desc || '用手機相機掃描 QR 碼，就能在手機上打開這個網址。';
+  $('qrUrl').textContent = o.hideUrl ? '' : url;
+  $('qrAlt').textContent = o.alt || '在電視上開啟';
+  $('qrAlt').onclick = ()=>{ $('dQR').close(); o.onAlt ? o.onAlt() : window.AndroidRT && AndroidRT.open(url); };
+  $('qrClose').onclick = ()=>$('dQR').close();
+  $('dQR').showModal(); $('qrClose').focus();
+};
 window.androidBack = ()=>{
   const d = document.querySelector('dialog[open]'); if(d){ d.close(); return true; }
   if(!$('drawer').hidden){ closeDrawer(); return true; }
@@ -710,6 +739,9 @@ window.androidBack = ()=>{
   return false;
 };
 const REDIRECT = 'http://127.0.0.1:8888/';
+// 電視：用手機掃 QR 碼登入，Spotify 先跳到 GitHub Pages 的中繼頁，再經 Wi-Fi 交給電視
+const TV = document.documentElement.classList.contains('tv');
+const TV_REDIRECT = 'https://cc121707.github.io/LyricsForSpotify/callback.html';
 const SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative';
 const LS = {
   get(k, d=null){ try{ const v = localStorage.getItem('sl_'+k); return v===null ? d : JSON.parse(v);}catch{ return d; } },
@@ -732,19 +764,30 @@ let pollTimer = null, backoffUntil = 0;
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 function randStr(n=64){ const a=new Uint8Array(n); crypto.getRandomValues(a); return b64url(a).slice(0,n); }
 
-async function login(){
+async function login(onTv){
   const cid = $('iClient').value.trim();
   if(!cid){ $('loginState').textContent='請先貼上 Client ID'; return; }
   LS.set('client', cid);
   const verifier = randStr(64);
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-  const state = randStr(16);
-  LS.set('verifier', verifier); LS.set('state', state);
-  const p = new URLSearchParams({client_id:cid,response_type:'code',redirect_uri:REDIRECT,code_challenge_method:'S256',code_challenge:challenge,scope:SCOPES,state});
+  let state = randStr(16), redir = REDIRECT;
+  const qr = TV && !onTv;
+  if(qr){
+    let lan = {}; try{ lan = await (await fetch('/api/lan')).json(); }catch{}
+    if(!lan.addr){ $('loginState').textContent = '電視沒有連上 Wi-Fi 或有線網路，沒辦法用手機登入'; return; }
+    redir = TV_REDIRECT; state += '~' + lan.addr;   // 中繼頁從 state 知道要把結果送回哪台電視
+  }
+  LS.set('verifier', verifier); LS.set('state', state); LS.set('redir', redir);
+  const p = new URLSearchParams({client_id:cid,response_type:'code',redirect_uri:redir,code_challenge_method:'S256',code_challenge:challenge,scope:SCOPES,state});
   const authUrl = 'https://accounts.spotify.com/authorize?' + p;
   try{ const rd = await (await fetch('/auth/ready')).json(); if(!rd.ok){ $('loginState').textContent = '登入用的 8888 埠被別的程式佔用（可能是舊版 LyricsForSpotify 還開著），請關掉它再重開本程式'; return; } }catch{}
-  RT.BrowserOpenURL(authUrl);
-  $('loginState').textContent = '已在你的瀏覽器開啟 Spotify 登入頁，登入完成後會自動回來…';
+  if(qr){
+    showQR(authUrl, {title:'用手機掃描登入', desc:'手機和電視要連同一個 Wi-Fi。在手機上登入 Spotify 並按同意，電視就會自動登入。', alt:'改用電視登入', onAlt:()=>login(true), hideUrl:true});
+    $('loginState').textContent = '請用手機掃描畫面上的 QR 碼…';
+  } else {
+    RT.BrowserOpenURL(authUrl);
+    $('loginState').textContent = '已在你的瀏覽器開啟 Spotify 登入頁，登入完成後會自動回來…';
+  }
   pollAuth(state, Date.now());
 }
 async function pollAuth(state, t0){
@@ -755,7 +798,8 @@ async function pollAuth(state, t0){
   if(a.error){ $('loginState').textContent = '登入被取消：' + a.error; return; }
   if(a.state !== state){ $('loginState').textContent = '登入驗證失敗（state 不符），請重試'; return; }
   try{
-    await tokenRequest({client_id:LS.get('client'),grant_type:'authorization_code',code:a.code,redirect_uri:REDIRECT,code_verifier:LS.get('verifier')});
+    await tokenRequest({client_id:LS.get('client'),grant_type:'authorization_code',code:a.code,redirect_uri:LS.get('redir', REDIRECT),code_verifier:LS.get('verifier')});
+    if($('dQR').open) $('dQR').close();
     LS.del('verifier'); LS.del('state');
     $('loginState').textContent = '✅ 已登入'; closeDrawer(); hideMsg(); toast('登入完成'); poll();
   }catch(e){ $('loginState').textContent = '登入失敗：' + e.message; }
@@ -2069,8 +2113,8 @@ async function doSearch(){
 }
 
 function bind(){
-  $('redir').textContent = REDIRECT;
-  $('bLogin').onclick = login;
+  $('redir').textContent = TV ? TV_REDIRECT + '　和　' + REDIRECT + '（兩個都要加）' : REDIRECT;
+  $('bLogin').onclick = ()=>login();
   $('bLogout').onclick = ()=>{ LS.clearAll(); location.reload(); };
   $('tabSettings').onclick = ()=>openSettings('conn');
   let findT; $('iFind').addEventListener('input', ()=>{ clearTimeout(findT); findT = setTimeout(()=>{ dTab = $('iFind').value.trim() ? 'search' : 'queue'; renderDrawer(); }, 350); });
