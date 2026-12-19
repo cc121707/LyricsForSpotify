@@ -766,12 +766,12 @@ function randStr(n=64){ const a=new Uint8Array(n); crypto.getRandomValues(a); re
 
 async function login(onTv){
   const cid = $('iClient').value.trim();
-  if(!cid){ $('loginState').textContent='請先貼上 Client ID'; return; }
-  LS.set('client', cid);
+  const qr = TV && !onTv;   // 電視：手機掃 QR 碼，Client ID 也在手機上貼
+  if(!cid && !qr){ $('loginState').textContent='請先貼上 Client ID'; return; }
+  if(cid) LS.set('client', cid);
   const verifier = randStr(64);
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   let state = randStr(16), redir = REDIRECT;
-  const qr = TV && !onTv;
   if(qr){
     let lan = {}; try{ lan = await (await fetch('/api/lan')).json(); }catch{}
     if(!lan.addr){ $('loginState').textContent = '電視沒有連上 Wi-Fi 或有線網路，沒辦法用手機登入'; return; }
@@ -782,19 +782,23 @@ async function login(onTv){
   const authUrl = 'https://accounts.spotify.com/authorize?' + p;
   try{ const rd = await (await fetch('/auth/ready')).json(); if(!rd.ok){ $('loginState').textContent = '登入用的 8888 埠被別的程式佔用（可能是舊版 LyricsForSpotify 還開著），請關掉它再重開本程式'; return; } }catch{}
   if(qr){
-    showQR(authUrl, {title:'用手機掃描登入', desc:'手機和電視要連同一個 Wi-Fi。在手機上登入 Spotify 並按同意，電視就會自動登入。', alt:'改用電視登入', onAlt:()=>login(true), hideUrl:true});
+    // 手機打開電視上的 /start 頁：貼 Client ID → 電視後端把手機導去 Spotify 登入
+    await fetch('/api/pending', {method:'POST', body:JSON.stringify({challenge, state, scope:SCOPES, redirect:redir, client:cid})});
+    showQR('http://' + state.split('~')[1] + '/start', {title:'用手機掃描登入', desc:'手機和電視要連同一個 Wi-Fi。用手機打開後照著做：貼上 Client ID、登入 Spotify，電視就會自動登入。', alt:'改用電視登入', onAlt:()=>login(true)});
     $('loginState').textContent = '請用手機掃描畫面上的 QR 碼…';
+    return pollAuth(state, Date.now(), 30*60*1000);
   } else {
     RT.BrowserOpenURL(authUrl);
     $('loginState').textContent = '已在你的瀏覽器開啟 Spotify 登入頁，登入完成後會自動回來…';
   }
   pollAuth(state, Date.now());
 }
-async function pollAuth(state, t0){
-  if(Date.now() - t0 > 5*60*1000){ $('loginState').textContent = '等太久了，請再按一次「登入 Spotify」'; return; }
+async function pollAuth(state, t0, limit = 5*60*1000){
+  if(Date.now() - t0 > limit){ $('loginState').textContent = '等太久了，請再按一次「登入 Spotify」'; return; }
   let a = {};
   try{ a = await (await fetch('/auth/poll')).json(); }catch{}
-  if(!a.code && !a.error){ setTimeout(()=>pollAuth(state, t0), 1000); return; }
+  if(a.client){ LS.set('client', a.client); $('iClient').value = a.client; }
+  if(!a.code && !a.error){ setTimeout(()=>pollAuth(state, t0, limit), 1000); return; }
   if(a.error){ $('loginState').textContent = '登入被取消：' + a.error; return; }
   if(a.state !== state){ $('loginState').textContent = '登入驗證失敗（state 不符），請重試'; return; }
   try{
@@ -2299,8 +2303,8 @@ async function start(){
   wake();
   setFont(LS.get('font',34));
   applyBgMode(); applyLineMode(); applyWin(true);
-  if(!LS.get('tok')){ showMsg('尚未連接 Spotify：照左邊「設定」的步驟操作（左上 ☰ 可以隨時打開）'); if(LS.get('tourDone')) openSettings(); }
-  if(!LS.get('tourDone')) openTour();
+  if(!LS.get('tok')){ showMsg('尚未連接 Spotify：照左邊「設定」的步驟操作（左上 ☰ 可以隨時打開）'); if(TV) login(); else if(LS.get('tourDone')) openSettings(); }
+  if(!LS.get('tourDone') && !TV) openTour();
   else{ poll(); if(!hasScope('playlist-read-private')) toast('新版加了歌單功能：到左上 ☰ →「設定」重新登入一次即可使用'); }
   requestAnimationFrame(frame);
   renderUpdAuto();

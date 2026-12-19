@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     WebView web;
     Process server;
     Dialog login;
+    Updater updater = new Updater(this);
 
     @Override
     protected void onCreate(Bundle b) {
@@ -66,7 +67,7 @@ public class MainActivity extends Activity {
             BufferedReader out = new BufferedReader(new InputStreamReader(server.getInputStream()));
             String line = out.readLine(); // "ready"; stdin stays open so the server exits with us
             runOnUiThread(() -> {
-                if ("ready".equals(line)) web.loadUrl(HOME);
+                if ("ready".equals(line)) { web.loadUrl(HOME); web.postDelayed(updater::check, 5000); }
                 else web.loadData("<body style='background:#121212;color:#fff;font-family:sans-serif;padding:24px'>啟動失敗，請重新開啟程式。</body>", "text/html; charset=utf-8", "utf-8");
             });
         } catch (Exception e) {
@@ -153,6 +154,12 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean f) {
         super.onWindowFocusChanged(f);
         if (f) immersive();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updater.onResume();
     }
 
     @Override
