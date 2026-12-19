@@ -2,6 +2,8 @@ package main
 
 import (
 	"archive/zip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -26,9 +28,10 @@ type release struct {
 	Tag    string `json:"tag_name"`
 	URL    string `json:"html_url"`
 	Assets []struct {
-		Name string `json:"name"`
-		URL  string `json:"browser_download_url"`
-		Size int64  `json:"size"`
+		Name   string `json:"name"`
+		URL    string `json:"browser_download_url"`
+		Size   int64  `json:"size"`
+		Digest string `json:"digest"` // "sha256:<hex>", computed by GitHub on upload
 	} `json:"assets"`
 }
 
@@ -52,16 +55,28 @@ func latestRelease() (*release, error) {
 	return &rel, nil
 }
 
-// setupAsset returns the installer zip of a release, only if it lives on github.com.
-func setupAsset(rel *release) (string, int64) {
+// setupAsset returns the installer zip of a release (URL, size, sha256 hex), only if it lives on github.com
+// and GitHub gave a valid sha256 digest for it.
+func setupAsset(rel *release) (string, int64, string) {
 	for _, a := range rel.Assets {
 		u, err := url.Parse(a.URL)
 		if err == nil && u.Scheme == "https" && u.Host == "github.com" &&
 			strings.HasPrefix(u.Path, "/"+updateRepo+"/releases/download/") && strings.HasSuffix(a.Name, "-Setup.zip") {
-			return a.URL, a.Size
+			if sum := sha256Hex(a.Digest); sum != "" {
+				return a.URL, a.Size, sum
+			}
 		}
 	}
-	return "", 0
+	return "", 0, ""
+}
+
+// sha256Hex returns the lowercase hex of a "sha256:<64 hex>" digest, or "" if it isn't one.
+func sha256Hex(d string) string {
+	h, ok := strings.CutPrefix(d, "sha256:")
+	if b, err := hex.DecodeString(h); !ok || err != nil || len(b) != sha256.Size {
+		return ""
+	}
+	return strings.ToLower(h)
 }
 
 // /api/update
@@ -78,7 +93,7 @@ func updateCheck(w http.ResponseWriter, r *http.Request) {
 	if !strings.HasPrefix(page, "https://github.com/") {
 		page = "https://github.com/" + updateRepo + "/releases/latest"
 	}
-	asset, _ := setupAsset(rel)
+	asset, _, _ := setupAsset(rel)
 	out["latest"], out["url"], out["newer"], out["auto"] = latest, page, newer(latest, appVersion), asset != ""
 	writeJSON(w, out)
 }
@@ -97,7 +112,12 @@ func setPhase(p, e string) { upd.Lock(); upd.Phase, upd.Err = p, e; upd.Unlock()
 
 type countW struct{}
 
-func (countW) Write(b []byte) (int, error) { upd.Lock(); upd.Done += int64(len(b)); upd.Unlock(); return len(b), nil }
+func (countW) Write(b []byte) (int, error) {
+	upd.Lock()
+	upd.Done += int64(len(b))
+	upd.Unlock()
+	return len(b), nil
+}
 
 // POST /api/update/install starts the download; GET /api/update/progress reports it.
 func updateInstall(w http.ResponseWriter, r *http.Request) {
@@ -135,7 +155,7 @@ func doUpdate() error {
 	if !newer(strings.TrimLeft(rel.Tag, "vV"), appVersion) {
 		return errors.New("已經是最新版本")
 	}
-	src, size := setupAsset(rel)
+	src, size, want := setupAsset(rel)
 	if src == "" {
 		return errors.New("這一版沒有安裝檔，請到下載頁手動下載")
 	}
@@ -168,10 +188,15 @@ func doUpdate() error {
 	if err != nil {
 		return errors.New("無法寫入暫存檔")
 	}
-	n, err := io.Copy(io.MultiWriter(f, countW{}), io.LimitReader(resp.Body, maxSize+1))
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(f, h, countW{}), io.LimitReader(resp.Body, maxSize+1))
 	f.Close()
 	if err != nil || n > maxSize || (size > 0 && n != size) {
 		return errors.New("下載不完整，請再試一次")
+	}
+	if hex.EncodeToString(h.Sum(nil)) != want {
+		os.Remove(zipPath)
+		return errors.New("安裝檔驗證失敗（SHA256 對不上），請到下載頁手動下載")
 	}
 
 	setPhase("unpack", "")
