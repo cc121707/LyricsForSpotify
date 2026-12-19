@@ -350,6 +350,41 @@
   .tag.plain{background:#888}
   .muted{color:var(--muted);font-size:13px}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  /* ---------- Android（手機、電視）：沒有視窗控制、小視窗、透明 ---------- */
+  html.android #wPin,html.android #wMin,html.android #wMax,html.android #wClose,html.android #bMini,html.android #bFull,html.android #clearRow,html.android #bTools{display:none!important}
+  html.android #toolbar > .tb[hidden]{display:none!important}
+  html.tv :focus{outline:3px solid #fff!important;outline-offset:3px}
+  @media (orientation:portrait){
+    html.android:not(.tv) #titlebar{position:fixed;top:44px;right:12px;left:auto;width:auto;height:auto;padding:0;background:none;border:0;z-index:5}
+    html.android:not(.tv) .tlogo,html.android:not(.tv) #tname{display:none}
+    html.android:not(.tv) #wMenu{width:48px;height:48px}
+    html.android:not(.tv) #wMenu svg{width:24px;height:24px}
+    html.android:not(.tv) #main{display:block;padding:0;height:100vh}
+    html.android:not(.tv) #side,html.android:not(.tv) #side > div{display:contents}
+    html.android:not(.tv) #nextCard,html.android:not(.tv) #source,html.android:not(.tv) #vol{display:none!important}
+    html.android:not(.tv) #cover{position:fixed;top:44px;left:20px;width:48px;height:48px;max-width:none;border-radius:6px;box-shadow:none}
+    html.android:not(.tv) #title{position:fixed;top:46px;left:80px;right:72px;margin:0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    html.android:not(.tv) #artist{position:fixed;top:72px;left:80px;right:72px;margin:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    html.android:not(.tv) #lyricsWrap{position:fixed;left:24px;right:24px;top:120px;bottom:270px;height:auto}
+    html.android:not(.tv) #bar{position:fixed;left:24px;right:24px;bottom:236px;margin:0!important;height:4px}
+    html.android:not(.tv) #controls{position:fixed;left:0;right:0;bottom:132px;margin:0;justify-content:center;gap:40px}
+    html.android:not(.tv) #controls .ctl{width:52px;height:52px;background:none}
+    html.android:not(.tv) #controls .ctl svg{width:30px;height:30px}
+    html.android:not(.tv) #controls .ctl.big{width:68px;height:68px;background:#fff;color:#121212}
+    html.android:not(.tv) #toolbar{left:16px;right:16px;bottom:40px;justify-content:space-around;opacity:1;gap:0}
+    html.android:not(.tv) #toolbar > .tb{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:64px;max-width:none!important;overflow:visible!important;white-space:nowrap;padding:0!important;background:none!important;border:0!important;font-size:12px;font-weight:400;color:#d6d6d6;backdrop-filter:none}
+    html.android:not(.tv) #toolbar > .tb::before{content:"";width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.1) center/22px no-repeat}
+  html.android:not(.tv) #toolbar > #bLines::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7h14M5 12h10M5 17h14'/%3E%3C/svg%3E")}
+  html.android:not(.tv) #toolbar > #bBg::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='14' rx='2'/%3E%3Cpath d='M4 15l5-4 4 3 3-2 4 3'/%3E%3C/svg%3E")}
+  html.android:not(.tv) #toolbar > #bSearch::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14v10H9l-4 4z'/%3E%3C/svg%3E")}
+  html.android:not(.tv) #toolbar > #bTr::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h9M8.5 4v2M6 6c0 4 3 7 6 8M11 6c0 4-3 7-6 8M13 20l4-9 4 9M14.5 17h5'/%3E%3C/svg%3E")}
+  html.android:not(.tv) #toolbar > #bMore::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='12' r='1'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='18' cy='12' r='1'/%3E%3C/svg%3E")}
+    html.android:not(.tv) footer{padding:6px}
+    html.android:not(.tv) #drawer{top:auto;right:0;width:auto;height:78vh;border-right:0;border-radius:24px 24px 0 0;transform:none}
+    html.android:not(.tv) #drawer[hidden]{transform:translateY(105%)}
+    html.android:not(.tv) body.idle #cover,html.android:not(.tv) body.idle #title,html.android:not(.tv) body.idle #artist,html.android:not(.tv) body.idle #bar,html.android:not(.tv) body.idle #controls,html.android:not(.tv) body.idle #toolbar,html.android:not(.tv) body.idle footer,html.android:not(.tv) body.idle #titlebar{opacity:0!important;pointer-events:none}
+    html.android:not(.tv) body.idle #lyricsWrap{bottom:60px}
+  }
 </style>
 </head>
 <body>
@@ -665,6 +700,15 @@ const $ = id => {
 };
 const RT = window.runtime;               // Wails runtime (native app)
 const NATIVE = !!(RT && RT.WindowSetAlwaysOnTop);
+const ANDROID = document.documentElement.classList.contains('android');
+if(ANDROID) document.getElementById('toolbar').classList.add('open');   // 手機、電視不收合工具列
+// Android 返回鍵：先關掉開著的東西，沒有就交給系統
+window.androidBack = ()=>{
+  const d = document.querySelector('dialog[open]'); if(d){ d.close(); return true; }
+  if(!$('drawer').hidden){ closeDrawer(); return true; }
+  if(!$('more').hidden){ $('more').hidden = true; return true; }
+  return false;
+};
 const REDIRECT = 'http://127.0.0.1:8888/';
 const SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative';
 const LS = {
@@ -1137,7 +1181,7 @@ function applyLineMode(){
 /* ---------- mini window ---------- */
 let isMini = false;
 function applyMini(){
-  const mini = innerWidth < 720 || innerHeight < 480;
+  const mini = !ANDROID && (innerWidth < 720 || innerHeight < 480);
   document.body.classList.toggle('tiny', mini && innerHeight < 200);
   if(mini !== isMini){ isMini = mini; document.body.classList.toggle('mini', mini); $('bMini').textContent = mini ? '大視窗' : '小視窗'; if(lineMode === 'arc') applyModeClasses(); }
   // lyric size follows the window in mini mode (never larger than the user's own setting)
