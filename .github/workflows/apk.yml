@@ -1,0 +1,40 @@
+name: Android test build
+
+# Builds the APK (phone + TV) when android/ or frontend/ changes, or by hand from the Actions tab.
+# Publishes it to the "android-test" pre-release (does not affect the desktop update check).
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", "frontend/**", "scripts/build-apk.sh"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build APK
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: bash scripts/build-apk.sh "$(tr -d ' \r\n' < VERSION)"
+      - name: Publish to android-test pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view android-test >/dev/null 2>&1 || \
+            gh release create android-test --prerelease --target "$GITHUB_SHA" \
+              --title "Android 測試版" --notes "手機與電視的測試版 APK，還在測試中。"
+          gh release upload android-test build/LyricsForSpotify-v*.apk --clobber
